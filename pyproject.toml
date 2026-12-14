@@ -1,0 +1,46 @@
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "local-foreground-process"
+version = "0.1.0rc1"
+description = "Run a local command with bounded byte capture, cancellation, and Windows process-tree cleanup."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+keywords = [
+    "windows",
+    "subprocess",
+    "job-object",
+    "timeout",
+    "automation",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/ricoifyou/local-foreground-process"
+Issues = "https://github.com/ricoifyou/local-foreground-process/issues"
+
+[tool.uv.build-backend]
+source-include = [
+    "CHANGELOG.md",
+    "docs/*.md",
+    "examples/*.py",
+    "tests/*.py",
+    "tools/*.py",
+    ".github/workflows/tests.yml",
+]
+source-exclude = [
+    "**/__pycache__/**",
+    "**/*.pyc",
+]

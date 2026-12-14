@@ -11,11 +11,9 @@ import unittest
 from unittest import mock
 
 
-PROJECT = Path(__file__).resolve().parents[1]
-SCRIPTS = PROJECT / "scripts"
-sys.path.insert(0, str(SCRIPTS))
-
 import local_foreground_process as supervised
+
+SCRIPTS = Path(supervised.__file__).resolve().parents[1]
 
 
 class _TimeoutProcess:
@@ -32,9 +30,9 @@ class _TimeoutProcess:
             time.sleep(kwargs.get("timeout", 1))
             raise subprocess.TimeoutExpired(
                 cmd=["synthetic"], timeout=1,
-                output=b"partial-out", stderr=b"Bearer partial-secret",
+                output=b"partial-out", stderr=b"sentinel-partial",
             )
-        return b"complete-drain", b"Bearer drained-secret"
+        return b"complete-drain", b"sentinel-drained"
 
     def poll(self):
         return self.returncode
@@ -57,7 +55,9 @@ class LocalForegroundProcessTests(unittest.TestCase):
             root=Path(folder);pidfile=root/'writer.pid';marker=root/'late.txt'
             child="import os,pathlib,sys,time; pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(20); pathlib.Path(sys.argv[2]).write_text('late')"
             host="import sys; sys.path.insert(0,sys.argv[1]); from local_foreground_process import SupervisedProcessRunner; SupervisedProcessRunner().run([sys.executable,'-c',sys.argv[2],sys.argv[3],sys.argv[4]],cwd=sys.argv[5],env=None,input_bytes=b'',timeout_seconds=None,observation_interval_seconds=.05)"
-            process=subprocess.Popen([sys.executable,'-c',host,str(SCRIPTS),child,str(pidfile),str(marker),folder],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            process=subprocess.Popen([sys.executable,'-c',host,str(SCRIPTS),child,str(pidfile),str(marker),folder],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                env={**os.environ, 'TEMP': folder, 'TMP': folder, 'TMPDIR': folder},
+                creationflags=subprocess.CREATE_NO_WINDOW)
             try:
                 deadline=time.monotonic()+5
                 while not pidfile.exists() and time.monotonic()<deadline:time.sleep(.02)
@@ -249,8 +249,8 @@ class LocalForegroundProcessTests(unittest.TestCase):
         self.assertTrue(result.timed_out)
         self.assertEqual(result.error_code, "PROCESS_CLEANUP_FAILED")
         self.assertEqual(result.stdout, b"complete-drain")
-        self.assertEqual(result.stderr, b"Bearer drained-secret")
-        self.assertNotIn("Bearer", repr(result))
+        self.assertEqual(result.stderr, b"sentinel-drained")
+        self.assertNotIn("sentinel-", repr(result))
 
     def test_timeout_cleanup_preserves_drained_bytes_without_repr_leak(self):
         process = _TimeoutProcess()
@@ -263,7 +263,7 @@ class LocalForegroundProcessTests(unittest.TestCase):
         self.assertTrue(result.timed_out)
         self.assertEqual(result.error_code, "PROCESS_TIMEOUT")
         self.assertEqual(result.stdout, b"complete-drain")
-        self.assertNotIn("Bearer", repr(result))
+        self.assertNotIn("sentinel-", repr(result))
 
     @unittest.skipUnless(os.name == "nt", "Windows Job Object test")
     def test_real_windows_timeout_leaves_no_parent_or_descendant(self):
